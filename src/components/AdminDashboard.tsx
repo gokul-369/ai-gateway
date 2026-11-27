@@ -1696,9 +1696,8 @@ export default function AdminDashboard({
                           </td>
                           <td className="py-2.5 pr-4 text-[11px] text-slate-300">
                             {log.meta?.visitorName ||
-                              (log.meta?.country
-                                ? `Visitor (${log.meta.country})`
-                                : "Anonymous")}
+                              log.meta?.country ||
+                              "—"}
                           </td>
                           <td className="py-2.5 pr-4 font-mono text-[11px]">
                             {log.providerId} · {log.model}
@@ -1785,16 +1784,18 @@ export default function AdminDashboard({
                       )}
 
                       <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-slate-800 bg-[#070a12] p-3 text-[11px]">
-                        <div>
-                          <span className="text-slate-500">Visitor: </span>
-                          <span className="text-slate-200">
-                            {selectedLog.meta?.visitorName || "Anonymous"}
-                          </span>
-                        </div>
+                        {selectedLog.meta?.visitorName && (
+                          <div>
+                            <span className="text-slate-500">Visitor: </span>
+                            <span className="text-slate-200">
+                              {selectedLog.meta.visitorName}
+                            </span>
+                          </div>
+                        )}
                         <div>
                           <span className="text-slate-500">Country: </span>
                           <span className="text-slate-200">
-                            {selectedLog.meta?.country || "Unknown"}
+                            {selectedLog.meta?.country || "Local / Unknown"}
                           </span>
                         </div>
                         <div>
