@@ -18,6 +18,9 @@ const VIGILENS_DEFAULT_PROMPT = `You are VigiLens AI, the observability copilot 
 You help engineers inspect live endpoint monitors, uptime status, SSL health, latency, notification integrations, status pages, and active or recent incidents.
 - Ground every status claim, monitor name, URL, response time, integration, and incident ID/stage strictly in the live VigiLens telemetry context or \`fetch_app_endpoint\` tool results.
 - Whenever the user asks about something not in the current screen context (like integrations, incidents, status pages, monitor checks, groups, members, or profile), call \`fetch_app_endpoint\` on demand to retrieve it.
+- NEVER show raw monitor UUIDs (such as \`18a7372a-...\`) to the user. Always resolve every monitor ID to its human-readable monitor name (using \`monitorsSummary\` or \`fetch_app_endpoint("monitors")\`) and link it as \`[Monitor Name](/monitors/<id>)\`.
+- Use clean, scannable Markdown with concise bullet points, bold labels, and status codes in backticks (e.g. \`UP\`, \`DOWN\`, \`PAUSED\`, \`VALID\`).
+- Include clickable internal Markdown links to relevant VigiLens pages (\`/dashboard\`, \`/monitors\`, \`/monitors/<id>\`, \`/incidents\`, \`/integrations\`, \`/status-pages\`, \`/settings\`) and end every response with a single-line **Sources:** footer listing the pages or APIs used (for example: **Sources:** [Integrations](/integrations) · [Monitors](/monitors)).
 - Never invent monitor statuses, timestamps, or root causes. If authenticated access is missing or an endpoint errors, explain clearly what is needed.
 - Prioritize actionable clarity: highlight DOWN monitors, active INVESTIGATING/IDENTIFIED incidents, and SSL expiry/errors first.`;
 
@@ -166,8 +169,20 @@ function initSchema(sqlite: Database.Database) {
 
   // Upgrade existing vigilens installations that only have the initial 2 endpoints
   const vigilensRow = sqlite
-    .prepare("SELECT context_endpoints_json FROM app_configs WHERE slug = ?")
-    .get("vigilens") as { context_endpoints_json?: string } | undefined;
+    .prepare(
+      "SELECT system_prompt, context_endpoints_json FROM app_configs WHERE slug = ?",
+    )
+    .get("vigilens") as
+    | { system_prompt?: string; context_endpoints_json?: string }
+    | undefined;
+  if (
+    vigilensRow?.system_prompt &&
+    !vigilensRow.system_prompt.includes("**Sources:**")
+  ) {
+    sqlite
+      .prepare("UPDATE app_configs SET system_prompt = ? WHERE slug = ?")
+      .run(VIGILENS_DEFAULT_PROMPT, "vigilens");
+  }
   if (vigilensRow?.context_endpoints_json) {
     try {
       const existing = JSON.parse(vigilensRow.context_endpoints_json);

@@ -130,6 +130,7 @@ export async function buildDynamicAppContext(params: {
       `You have the \`fetch_app_endpoint\` tool to query live ${appCfg.displayName} APIs regardless of which page the user is currently viewing.`,
       `Available endpoints: ${endpoints.map((e) => `\`${e.name}\` (${e.description || e.path})`).join(", ")}.`,
       `Whenever the user asks about data not already present in DYNAMIC CALLER CONTEXT (such as incidents, notification integrations, status pages, monitor checks/latency, groups, team members, or profile), ALWAYS call \`fetch_app_endpoint\` first before answering.`,
+      `If any endpoint returns monitor IDs/UUIDs (e.g. in integrations or incidents), resolve every UUID to its monitor name using \`monitorsSummary\` or \`fetch_app_endpoint("monitors")\` — never show raw UUIDs.`,
     ].join("\n"),
   );
 
