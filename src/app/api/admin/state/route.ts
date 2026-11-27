@@ -111,10 +111,21 @@ export function GET(req: Request) {
       contextEndpoints: parseContextEndpoints(a.contextEndpointsJson),
       updatedAt: a.updatedAt,
     })),
-    logs: logRows.map((l) => ({
-      ...l,
-      attempts: parseJsonArray(l.attemptsJson, []),
-    })),
+    logs: logRows.map((l) => {
+      let meta: Record<string, unknown> | null = null;
+      if (l.metaJson) {
+        try {
+          meta = JSON.parse(l.metaJson) as Record<string, unknown>;
+        } catch {
+          meta = null;
+        }
+      }
+      return {
+        ...l,
+        meta,
+        attempts: parseJsonArray(l.attemptsJson, []),
+      };
+    }),
     stats: {
       recentTotal: totalRequests,
       fallbackCount,

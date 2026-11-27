@@ -137,6 +137,19 @@ export async function POST(req: Request) {
     const lastUserMsg =
       [...trimmedTurns].reverse().find((m) => m.role === "user")?.content || "";
 
+    const requestMeta: Record<string, unknown> = {
+      country: req.headers.get("cf-ipcountry") || null,
+      userAgent: req.headers.get("user-agent")?.slice(0, 180) || null,
+      currentPage:
+        context && typeof context.currentPage === "string"
+          ? context.currentPage
+          : null,
+      visitorName:
+        context && typeof context.visitorName === "string"
+          ? context.visitorName
+          : null,
+    };
+
     // Mock Mode: zero token spend, generic simulated response
     if (settings?.mockMode) {
       const started = Date.now();
@@ -149,7 +162,9 @@ export async function POST(req: Request) {
         db.insert(requestLogs)
           .values({
             appSlug: app,
-            userPrompt: lastUserMsg.slice(0, 500),
+            userPrompt: lastUserMsg.slice(0, 1000),
+            replyPreview: mockReply.slice(0, 2000),
+            metaJson: JSON.stringify(requestMeta),
             providerId: "mock",
             model: "mock-simulator",
             status: "success",
@@ -204,6 +219,7 @@ export async function POST(req: Request) {
     const result = await executeChatWithFallback({
       app: app as AppSlug,
       userPrompt: lastUserMsg,
+      requestMeta,
       messages: chatMessages,
       temperature: appCfg.temperature,
       tools: dynamicCtx.tools,

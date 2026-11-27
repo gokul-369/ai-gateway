@@ -76,6 +76,13 @@ interface RequestLogItem {
   id: number;
   appSlug: string;
   userPrompt: string | null;
+  replyPreview: string | null;
+  meta: {
+    country?: string | null;
+    userAgent?: string | null;
+    currentPage?: string | null;
+    visitorName?: string | null;
+  } | null;
   providerId: string;
   model: string;
   status: string;
@@ -197,6 +204,7 @@ export default function AdminDashboard({
   // Busy flags
   const [savingId, setSavingId] = useState<string | null>(null);
   const [probingId, setProbingId] = useState<string | null>(null);
+  const [selectedLog, setSelectedLog] = useState<RequestLogItem | null>(null);
 
   // Playground state
   const [playApp, setPlayApp] = useState<string>("portfolio");
@@ -1648,7 +1656,8 @@ export default function AdminDashboard({
                 Recent Gateway Requests
               </h2>
               <p className="text-xs text-slate-400">
-                Persisted routing telemetry across portfolio and vigilens.
+                Click any row to inspect the full user prompt, AI reply, and
+                visitor metadata.
               </p>
 
               {data.logs.length === 0 ? (
@@ -1663,16 +1672,20 @@ export default function AdminDashboard({
                       <tr className="border-b border-slate-800 text-slate-400">
                         <th className="py-2 pr-4 font-medium">Time</th>
                         <th className="py-2 pr-4 font-medium">App</th>
-                        <th className="py-2 pr-4 font-medium">User Prompt</th>
+                        <th className="py-2 pr-4 font-medium">Visitor / Country</th>
                         <th className="py-2 pr-4 font-medium">Provider / Model</th>
                         <th className="py-2 pr-4 font-medium">Status</th>
                         <th className="py-2 pr-4 font-medium">Latency</th>
-                        <th className="py-2 font-medium">Details</th>
+                        <th className="py-2 font-medium text-right">Inspect</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/60">
                       {data.logs.map((log) => (
-                        <tr key={log.id} className="text-slate-300">
+                        <tr
+                          key={log.id}
+                          onClick={() => setSelectedLog(log)}
+                          className="cursor-pointer text-slate-300 transition hover:bg-slate-800/40"
+                        >
                           <td className="whitespace-nowrap py-2.5 pr-4 font-mono text-[11px] text-slate-400">
                             {new Date(log.createdAt).toLocaleTimeString()}
                           </td>
@@ -1681,8 +1694,11 @@ export default function AdminDashboard({
                               {log.appSlug}
                             </span>
                           </td>
-                          <td className="max-w-md whitespace-normal break-words py-2.5 pr-4 text-xs text-slate-200">
-                            {log.userPrompt || "—"}
+                          <td className="py-2.5 pr-4 text-[11px] text-slate-300">
+                            {log.meta?.visitorName ||
+                              (log.meta?.country
+                                ? `Visitor (${log.meta.country})`
+                                : "Anonymous")}
                           </td>
                           <td className="py-2.5 pr-4 font-mono text-[11px]">
                             {log.providerId} · {log.model}
@@ -1703,14 +1719,112 @@ export default function AdminDashboard({
                           <td className="py-2.5 pr-4 font-mono text-[11px]">
                             {log.latencyMs}ms
                           </td>
-                          <td className="max-w-xs truncate py-2.5 text-[11px] text-slate-400">
-                            {log.errorMessage ||
-                              `${log.attempts.length} attempt(s)`}
+                          <td className="py-2.5 text-right font-mono text-[11px] text-indigo-400">
+                            View →
                           </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
+                </div>
+              )}
+
+              {/* Request Details Modal */}
+              {selectedLog && (
+                <div
+                  onClick={() => setSelectedLog(null)}
+                  className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+                >
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-700/80 bg-[#0b101b] p-6 shadow-2xl"
+                  >
+                    <div className="flex items-start justify-between gap-4 border-b border-slate-800 pb-3">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="rounded-md bg-slate-800 px-2 py-0.5 font-mono text-xs text-cyan-300">
+                            {selectedLog.appSlug}
+                          </span>
+                          <span className="font-mono text-xs text-slate-400">
+                            {new Date(selectedLog.createdAt).toLocaleString()}
+                          </span>
+                        </div>
+                        <p className="mt-1 font-mono text-[11px] text-slate-400">
+                          {selectedLog.providerId} · {selectedLog.model} ·{" "}
+                          {selectedLog.latencyMs}ms
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedLog(null)}
+                        className="rounded-lg border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:text-white"
+                      >
+                        Close
+                      </button>
+                    </div>
+
+                    <div className="mt-4 space-y-4">
+                      <div>
+                        <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                          User Prompt
+                        </div>
+                        <div className="whitespace-pre-wrap rounded-xl border border-slate-800 bg-[#070a12] p-3 text-xs leading-relaxed text-white">
+                          {selectedLog.userPrompt || "Not recorded"}
+                        </div>
+                      </div>
+
+                      {selectedLog.replyPreview && (
+                        <div>
+                          <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                            AI Reply
+                          </div>
+                          <div className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded-xl border border-slate-800 bg-[#070a12] p-3 text-xs leading-relaxed text-slate-200">
+                            {selectedLog.replyPreview}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-slate-800 bg-[#070a12] p-3 text-[11px]">
+                        <div>
+                          <span className="text-slate-500">Visitor: </span>
+                          <span className="text-slate-200">
+                            {selectedLog.meta?.visitorName || "Anonymous"}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Country: </span>
+                          <span className="text-slate-200">
+                            {selectedLog.meta?.country || "Unknown"}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Page: </span>
+                          <span className="font-mono text-slate-200">
+                            {selectedLog.meta?.currentPage || "—"}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Tokens: </span>
+                          <span className="font-mono text-slate-200">
+                            {selectedLog.promptTokens ?? "—"} in /{" "}
+                            {selectedLog.completionTokens ?? "—"} out
+                          </span>
+                        </div>
+                        {selectedLog.meta?.userAgent && (
+                          <div className="col-span-2 truncate text-slate-400">
+                            <span className="text-slate-500">Browser: </span>
+                            {selectedLog.meta.userAgent}
+                          </div>
+                        )}
+                      </div>
+
+                      {selectedLog.errorMessage && (
+                        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
+                          {selectedLog.errorMessage}
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
               )}
             </div>

@@ -71,6 +71,8 @@ function initSchema(sqlite: Database.Database) {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       app_slug TEXT NOT NULL,
       user_prompt TEXT,
+      reply_preview TEXT,
+      meta_json TEXT,
       provider_id TEXT NOT NULL,
       model TEXT NOT NULL,
       status TEXT NOT NULL,
@@ -137,6 +139,12 @@ function initSchema(sqlite: Database.Database) {
     .all() as Array<{ name: string }>;
   if (!logCols.some((c) => c.name === "user_prompt")) {
     sqlite.exec("ALTER TABLE request_logs ADD COLUMN user_prompt TEXT");
+  }
+  if (!logCols.some((c) => c.name === "reply_preview")) {
+    sqlite.exec("ALTER TABLE request_logs ADD COLUMN reply_preview TEXT");
+  }
+  if (!logCols.some((c) => c.name === "meta_json")) {
+    sqlite.exec("ALTER TABLE request_logs ADD COLUMN meta_json TEXT");
   }
 }
 
