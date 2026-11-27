@@ -90,6 +90,9 @@ async function callGemini(
         for (const tc of msg.toolCalls) {
           parts.push({
             functionCall: { name: tc.name, args: tc.arguments },
+            ...(tc.thoughtSignature
+              ? { thoughtSignature: tc.thoughtSignature }
+              : {}),
           });
         }
       }
@@ -153,6 +156,8 @@ async function callGemini(
       content?: {
         parts?: Array<{
           text?: string;
+          thought?: boolean;
+          thoughtSignature?: string;
           functionCall?: { name: string; args?: Record<string, unknown> };
         }>;
       };
@@ -164,13 +169,16 @@ async function callGemini(
   };
 
   const parts = data.candidates?.[0]?.content?.parts || [];
-  const textParts = parts.filter((p) => typeof p.text === "string");
+  const textParts = parts.filter(
+    (p) => typeof p.text === "string" && !p.thought,
+  );
   const fnCalls = parts.filter((p) => p.functionCall);
 
   const toolCalls: ToolCallRequest[] = fnCalls.map((p, idx) => ({
     id: `gemini_call_${Date.now()}_${idx}`,
     name: p.functionCall!.name,
     arguments: p.functionCall!.args || {},
+    ...(p.thoughtSignature ? { thoughtSignature: p.thoughtSignature } : {}),
   }));
 
   return {
