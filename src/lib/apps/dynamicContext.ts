@@ -23,12 +23,42 @@ export function parseContextEndpoints(raw: string): ContextEndpointConfig[] {
   }
 }
 
+function resolveBaseUrl(rawBaseUrl: string): string {
+  const clean = rawBaseUrl.replace(/\/+$/, "");
+  if (
+    process.env.NODE_ENV !== "production" &&
+    /^https?:\/\/vigilens(?::\d+)?$/i.test(clean)
+  ) {
+    return "http://localhost:3000";
+  }
+  return clean;
+}
+
+function sanitizeToolData(value: unknown, depth = 0): unknown {
+  if (depth > 5 || value === null || value === undefined) return value;
+  if (Array.isArray(value)) {
+    return value.slice(0, 50).map((item) => sanitizeToolData(item, depth + 1));
+  }
+  if (typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (/(secret|token|password|api_?key|webhook_?url)/i.test(k)) {
+        out[k] = v ? "[configured]" : null;
+      } else {
+        out[k] = sanitizeToolData(v, depth + 1);
+      }
+    }
+    return out;
+  }
+  return value;
+}
+
 async function fetchEndpointJson(
   baseUrl: string,
   path: string,
   bearerToken?: string,
 ): Promise<unknown> {
-  const cleanBase = baseUrl.replace(/\/+$/, "");
+  const cleanBase = resolveBaseUrl(baseUrl);
   const cleanPath = path.startsWith("/") ? path : `/${path}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
@@ -49,7 +79,8 @@ async function fetchEndpointJson(
       );
     }
 
-    return await res.json();
+    const json = await res.json();
+    return sanitizeToolData(json);
   } finally {
     clearTimeout(timer);
   }
@@ -91,25 +122,15 @@ export async function buildDynamicAppContext(params: {
     return { systemPrompt: promptParts.join("\n\n") };
   }
 
-  // If endpoints are configured, fetch live snapshot (when bearerToken is present or public)
-  // and also expose a generic tool so tool-capable models can query specific endpoints on demand.
-  const fetchedEntries = await Promise.all(
-    endpoints.map(async (ep) => {
-      try {
-        const data = await fetchEndpointJson(baseUrl, ep.path, bearerToken);
-        return [ep.name, data] as const;
-      } catch (err) {
-        return [
-          ep.name,
-          { error: err instanceof Error ? err.message : "Fetch failed" },
-        ] as const;
-      }
-    }),
-  );
-
-  const snapshot = Object.fromEntries(fetchedEntries);
+  // MCP-style on-demand endpoint access: expose configured endpoints via
+  // `fetch_app_endpoint` so the model calls only the APIs relevant to the question.
   promptParts.push(
-    `LIVE APP TELEMETRY (${appCfg.slug}, fetched at ${new Date().toISOString()}):\n${JSON.stringify(snapshot).slice(0, 12000)}`,
+    [
+      `ON-DEMAND API TOOLS (${appCfg.slug}):`,
+      `You have the \`fetch_app_endpoint\` tool to query live ${appCfg.displayName} APIs regardless of which page the user is currently viewing.`,
+      `Available endpoints: ${endpoints.map((e) => `\`${e.name}\` (${e.description || e.path})`).join(", ")}.`,
+      `Whenever the user asks about data not already present in DYNAMIC CALLER CONTEXT (such as incidents, notification integrations, status pages, monitor checks/latency, groups, team members, or profile), ALWAYS call \`fetch_app_endpoint\` first before answering.`,
+    ].join("\n"),
   );
 
   const tools: ToolDefinition[] = [
@@ -140,7 +161,15 @@ export async function buildDynamicAppContext(params: {
     if (!match) {
       throw new Error(`Endpoint '${targetName}' is not configured.`);
     }
-    return fetchEndpointJson(baseUrl, match.path, bearerToken);
+    const data = await fetchEndpointJson(baseUrl, match.path, bearerToken);
+    const serialized = JSON.stringify(data);
+    if (serialized.length > 15000) {
+      return {
+        truncated: true,
+        preview: JSON.parse(serialized.slice(0, 15000) + "...") || serialized.slice(0, 15000),
+      };
+    }
+    return data;
   };
 
   return {

@@ -15,10 +15,54 @@ Answer visitor questions clearly and concisely using the dynamic portfolio conte
 - Never invent facts or URLs not present in the provided context.`;
 
 const VIGILENS_DEFAULT_PROMPT = `You are VigiLens AI, the observability copilot inside vigilens.gokul.ink.
-You help engineers inspect live endpoint monitors, uptime status, SSL health, latency, and active or recent incidents.
-- Ground every status claim, monitor name, URL, response time, and incident ID/stage strictly in the live VigiLens telemetry context or tool results.
-- Never invent monitor statuses, timestamps, or root causes. If no live telemetry is attached or authenticated access is missing, explain clearly what is needed.
+You help engineers inspect live endpoint monitors, uptime status, SSL health, latency, notification integrations, status pages, and active or recent incidents.
+- Ground every status claim, monitor name, URL, response time, integration, and incident ID/stage strictly in the live VigiLens telemetry context or \`fetch_app_endpoint\` tool results.
+- Whenever the user asks about something not in the current screen context (like integrations, incidents, status pages, monitor checks, groups, members, or profile), call \`fetch_app_endpoint\` on demand to retrieve it.
+- Never invent monitor statuses, timestamps, or root causes. If authenticated access is missing or an endpoint errors, explain clearly what is needed.
 - Prioritize actionable clarity: highlight DOWN monitors, active INVESTIGATING/IDENTIFIED incidents, and SSL expiry/errors first.`;
+
+const VIGILENS_DEFAULT_ENDPOINTS = [
+  {
+    name: "monitors",
+    path: "/api/monitors/list?all=true",
+    description: "Fetch all endpoint monitors, URLs, statuses, SSL status, and check intervals",
+  },
+  {
+    name: "incidents",
+    path: "/api/incidents",
+    description: "Fetch active and recent incidents, stages, severities, and affected monitors",
+  },
+  {
+    name: "integrations",
+    path: "/api/integrations",
+    description: "Fetch configured notification integrations (Slack, Discord, Email, WhatsApp, Webhooks)",
+  },
+  {
+    name: "statusPages",
+    path: "/api/status-pages",
+    description: "Fetch public status pages, slugs, and linked monitors",
+  },
+  {
+    name: "monitorChecks",
+    path: "/api/monitorChecks?interval=86400000",
+    description: "Fetch 24h monitor check history and response times for latency/P95 analysis",
+  },
+  {
+    name: "groups",
+    path: "/api/organization/groups",
+    description: "Fetch monitor groups and team organization structure",
+  },
+  {
+    name: "members",
+    path: "/api/organization/members",
+    description: "Fetch organization team members and roles",
+  },
+  {
+    name: "profile",
+    path: "/api/auth/me",
+    description: "Fetch current authenticated user profile, workspaces, and default settings",
+  },
+];
 
 function initSchema(sqlite: Database.Database) {
   sqlite.exec(`
@@ -117,21 +161,31 @@ function initSchema(sqlite: Database.Database) {
       .prepare(
         "UPDATE app_configs SET context_endpoints_json = ? WHERE slug = ?",
       )
-      .run(
-        JSON.stringify([
-          {
-            name: "monitors",
-            path: "/api/monitors/list?all=true",
-            description: "Fetch live endpoint monitors and status counts",
-          },
-          {
-            name: "incidents",
-            path: "/api/incidents",
-            description: "Fetch active and recent incidents",
-          },
-        ]),
-        "vigilens",
-      );
+      .run(JSON.stringify(VIGILENS_DEFAULT_ENDPOINTS), "vigilens");
+  }
+
+  // Upgrade existing vigilens installations that only have the initial 2 endpoints
+  const vigilensRow = sqlite
+    .prepare("SELECT context_endpoints_json FROM app_configs WHERE slug = ?")
+    .get("vigilens") as { context_endpoints_json?: string } | undefined;
+  if (vigilensRow?.context_endpoints_json) {
+    try {
+      const existing = JSON.parse(vigilensRow.context_endpoints_json);
+      if (
+        Array.isArray(existing) &&
+        !existing.some(
+          (e: { name?: string }) => e && e.name === "integrations",
+        )
+      ) {
+        sqlite
+          .prepare(
+            "UPDATE app_configs SET context_endpoints_json = ? WHERE slug = ?",
+          )
+          .run(JSON.stringify(VIGILENS_DEFAULT_ENDPOINTS), "vigilens");
+      }
+    } catch {
+      // Ignore malformed JSON
+    }
   }
 
   const logCols = sqlite
@@ -258,18 +312,7 @@ function seedDefaults(db: ReturnType<typeof drizzle<typeof schema>>) {
           maxHistoryMessages: 12,
           internalBaseUrl:
             process.env.VIGILENS_INTERNAL_URL?.trim() || "http://vigilens:3000",
-          contextEndpointsJson: JSON.stringify([
-            {
-              name: "monitors",
-              path: "/api/monitors/list?all=true",
-              description: "Fetch live endpoint monitors and status counts",
-            },
-            {
-              name: "incidents",
-              path: "/api/incidents",
-              description: "Fetch active and recent incidents",
-            },
-          ]),
+          contextEndpointsJson: JSON.stringify(VIGILENS_DEFAULT_ENDPOINTS),
           updatedAt: now,
         },
       ])
