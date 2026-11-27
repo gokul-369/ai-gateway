@@ -47,10 +47,10 @@ export default function LoginPage() {
           </div>
           <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-slate-900/70 px-3 py-1 text-xs font-medium text-slate-300">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-            ai.gokul.ink Control Plane
+            Helios AI · ai.gokul.ink
           </div>
           <h1 className="mt-3 text-2xl font-semibold tracking-tight text-white">
-            AI Gateway Sign In
+            Helios AI Sign In
           </h1>
           <p className="mt-1 text-sm text-slate-400">
             Manage providers, fallback chains, and multi-app routing.

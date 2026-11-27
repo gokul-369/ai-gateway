@@ -693,14 +693,14 @@ export default function AdminDashboard({
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold tracking-tight text-white sm:text-base">
-                  ai.gokul.ink
+                  Helios AI
                 </span>
                 <span className="hidden rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300 sm:inline-flex">
                   GATEWAY ONLINE
                 </span>
               </div>
               <p className="text-xs text-slate-400">
-                Signed in as {data?.user.email || initialEmail}
+                ai.gokul.ink · Signed in as {data?.user.email || initialEmail}
               </p>
             </div>
           </div>

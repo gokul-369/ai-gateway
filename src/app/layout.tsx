@@ -13,9 +13,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ai.gokul.ink — AI Gateway & Control Plane",
+  title: "Helios AI — Gateway & Control Plane (ai.gokul.ink)",
   description:
-    "Shared AI Gateway & Admin Dashboard for gokul.ink and vigilens.gokul.ink",
+    "Helios AI Gateway & Control Plane for gokul.ink and vigilens.gokul.ink",
 };
 
 export default function RootLayout({
