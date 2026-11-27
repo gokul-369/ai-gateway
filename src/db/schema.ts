@@ -52,6 +52,7 @@ export const appConfigs = sqliteTable("app_configs", {
 export const requestLogs = sqliteTable("request_logs", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   appSlug: text("app_slug").notNull(),
+  userPrompt: text("user_prompt"),
   providerId: text("provider_id").notNull(),
   model: text("model").notNull(),
   status: text("status").notNull(), // "success" | "fallback_success" | "error"

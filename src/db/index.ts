@@ -70,6 +70,7 @@ function initSchema(sqlite: Database.Database) {
     CREATE TABLE IF NOT EXISTS request_logs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       app_slug TEXT NOT NULL,
+      user_prompt TEXT,
       provider_id TEXT NOT NULL,
       model TEXT NOT NULL,
       status TEXT NOT NULL,
@@ -129,6 +130,13 @@ function initSchema(sqlite: Database.Database) {
         ]),
         "vigilens",
       );
+  }
+
+  const logCols = sqlite
+    .prepare("PRAGMA table_info(request_logs)")
+    .all() as Array<{ name: string }>;
+  if (!logCols.some((c) => c.name === "user_prompt")) {
+    sqlite.exec("ALTER TABLE request_logs ADD COLUMN user_prompt TEXT");
   }
 }
 

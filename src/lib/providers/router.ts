@@ -188,6 +188,7 @@ function updateProviderHealth(
 
 function writeRequestLog(entry: {
   appSlug: string;
+  userPrompt?: string;
   providerId: string;
   model: string;
   status: "success" | "fallback_success" | "error";
@@ -202,6 +203,7 @@ function writeRequestLog(entry: {
     db.insert(requestLogs)
       .values({
         appSlug: entry.appSlug,
+        userPrompt: entry.userPrompt ? entry.userPrompt.slice(0, 500) : null,
         providerId: entry.providerId,
         model: entry.model,
         status: entry.status,
@@ -220,6 +222,7 @@ function writeRequestLog(entry: {
 
 export async function executeChatWithFallback(params: {
   app: AppSlug;
+  userPrompt?: string;
   messages: ChatMessage[];
   temperature?: number;
   tools?: ToolDefinition[];
@@ -269,6 +272,7 @@ export async function executeChatWithFallback(params: {
       updateProviderHealth(provider.id, "healthy");
       writeRequestLog({
         appSlug: params.app,
+        userPrompt: params.userPrompt,
         providerId: provider.id,
         model: result.model,
         status: fallbackUsed ? "fallback_success" : "success",
@@ -313,6 +317,7 @@ export async function executeChatWithFallback(params: {
 
   writeRequestLog({
     appSlug: params.app,
+    userPrompt: params.userPrompt,
     providerId: attempts[0]?.providerId || "none",
     model: attempts[0]?.model || "unknown",
     status: "error",

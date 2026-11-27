@@ -134,13 +134,13 @@ export async function POST(req: Request) {
       .filter((m) => m.role === "user" || m.role === "assistant")
       .slice(-appCfg.maxHistoryMessages);
 
+    const lastUserMsg =
+      [...trimmedTurns].reverse().find((m) => m.role === "user")?.content || "";
+
     // Mock Mode: zero token spend, generic simulated response
     if (settings?.mockMode) {
       const started = Date.now();
       await new Promise((r) => setTimeout(r, 420));
-      const lastUserMsg =
-        [...trimmedTurns].reverse().find((m) => m.role === "user")?.content ||
-        "";
       const latencyMs = Date.now() - started;
 
       const mockReply = `**Mock Mode Active** *(0 tokens used)*\n\nReceived prompt for **${appCfg.displayName}** (\`${app}\`): _"${lastUserMsg.slice(0, 140)}"_\n\n- Context keys received: \`${context ? Object.keys(context).join(", ") || "none" : "none"}\`\n- Configured endpoints: \`${JSON.parse(appCfg.contextEndpointsJson || "[]").length}\`\n\nToggle **Live AI** in [ai.gokul.ink](http://localhost:3005) when ready to query **${settings.activeProviderId}**.`;
@@ -149,6 +149,7 @@ export async function POST(req: Request) {
         db.insert(requestLogs)
           .values({
             appSlug: app,
+            userPrompt: lastUserMsg.slice(0, 500),
             providerId: "mock",
             model: "mock-simulator",
             status: "success",
@@ -202,6 +203,7 @@ export async function POST(req: Request) {
 
     const result = await executeChatWithFallback({
       app: app as AppSlug,
+      userPrompt: lastUserMsg,
       messages: chatMessages,
       temperature: appCfg.temperature,
       tools: dynamicCtx.tools,

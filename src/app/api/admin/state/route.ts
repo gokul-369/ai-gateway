@@ -44,7 +44,7 @@ export function GET(req: Request) {
     .select()
     .from(requestLogs)
     .orderBy(desc(requestLogs.createdAt))
-    .limit(50)
+    .limit(100)
     .all();
 
   const totalRequests = logRows.length;

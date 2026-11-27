@@ -75,6 +75,7 @@ interface AppConfigItem {
 interface RequestLogItem {
   id: number;
   appSlug: string;
+  userPrompt: string | null;
   providerId: string;
   model: string;
   status: string;
@@ -1662,6 +1663,7 @@ export default function AdminDashboard({
                       <tr className="border-b border-slate-800 text-slate-400">
                         <th className="py-2 pr-4 font-medium">Time</th>
                         <th className="py-2 pr-4 font-medium">App</th>
+                        <th className="py-2 pr-4 font-medium">User Prompt</th>
                         <th className="py-2 pr-4 font-medium">Provider / Model</th>
                         <th className="py-2 pr-4 font-medium">Status</th>
                         <th className="py-2 pr-4 font-medium">Latency</th>
@@ -1678,6 +1680,9 @@ export default function AdminDashboard({
                             <span className="rounded-md bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-cyan-300">
                               {log.appSlug}
                             </span>
+                          </td>
+                          <td className="max-w-md whitespace-normal break-words py-2.5 pr-4 text-xs text-slate-200">
+                            {log.userPrompt || "—"}
                           </td>
                           <td className="py-2.5 pr-4 font-mono text-[11px]">
                             {log.providerId} · {log.model}
