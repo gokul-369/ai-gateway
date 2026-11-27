@@ -24,6 +24,7 @@ import {
   Zap,
   AlertTriangle,
 } from "lucide-react";
+import { AIBrandMark } from "@/components/AIBrandMark";
 
 type ProviderType = "gemini" | "ollama" | "openai-compat";
 
@@ -686,8 +687,8 @@ export default function AdminDashboard({
       <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#090c14]/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-500/30 bg-indigo-500/10 text-indigo-400">
-              <Cpu className="h-5 w-5" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-500/30 bg-[#0b101d] shadow-inner shadow-indigo-500/10">
+              <AIBrandMark className="h-6 w-6" />
             </div>
             <div>
               <div className="flex items-center gap-2">

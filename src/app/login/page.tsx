@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Cpu, Lock, Mail, ArrowRight, ShieldCheck } from "lucide-react";
+import { Lock, Mail, ArrowRight, ShieldCheck } from "lucide-react";
+import { AIBrandMark } from "@/components/AIBrandMark";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -41,8 +42,8 @@ export default function LoginPage() {
 
       <div className="relative w-full max-w-md rounded-2xl border border-slate-800/80 bg-[#0e131f]/90 p-7 shadow-2xl backdrop-blur-xl sm:p-8">
         <div className="mb-7 flex flex-col items-center text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-indigo-500/30 bg-indigo-500/10 text-indigo-400">
-            <Cpu className="h-6 w-6" />
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-indigo-500/30 bg-[#0b101d] shadow-lg shadow-indigo-500/15">
+            <AIBrandMark className="h-8 w-8" />
           </div>
           <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-slate-900/70 px-3 py-1 text-xs font-medium text-slate-300">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
