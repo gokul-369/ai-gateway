@@ -1,0 +1,303 @@
+import fs from "node:fs";
+import path from "node:path";
+import Database from "better-sqlite3";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import * as schema from "./schema";
+import { encryptSecret } from "@/lib/crypto";
+
+const DEFAULT_DB_PATH = "./data/ai-gateway.db";
+
+const PORTFOLIO_DEFAULT_PROMPT = `You are Gokul's AI Portfolio Assistant on gokul.ink.
+Answer visitor questions clearly and concisely using the dynamic portfolio context provided in this request.
+- Use pure Markdown formatting ONLY (use backticks \`like this\` for tech/skills; NEVER output raw HTML tags like <code>).
+- Keep answers concise, scannable, and well-structured with bullet points.
+- Always include clickable inline Markdown links and end with a single-line **Sources:** footer using the URLs from \`availableRoutes\` in context (for example: **Sources:** [Experience](/#/experience) · [Projects](/#/projects) · [VigiLens](https://vigilens.gokul.ink)).
+- Never invent facts or URLs not present in the provided context.`;
+
+const VIGILENS_DEFAULT_PROMPT = `You are VigiLens AI, the observability copilot inside vigilens.gokul.ink.
+You help engineers inspect live endpoint monitors, uptime status, SSL health, latency, and active or recent incidents.
+- Ground every status claim, monitor name, URL, response time, and incident ID/stage strictly in the live VigiLens telemetry context or tool results.
+- Never invent monitor statuses, timestamps, or root causes. If no live telemetry is attached or authenticated access is missing, explain clearly what is needed.
+- Prioritize actionable clarity: highlight DOWN monitors, active INVESTIGATING/IDENTIFIED incidents, and SSL expiry/errors first.`;
+
+function initSchema(sqlite: Database.Database) {
+  sqlite.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA foreign_keys = ON;
+
+    CREATE TABLE IF NOT EXISTS providers (
+      id TEXT PRIMARY KEY,
+      type TEXT NOT NULL,
+      name TEXT NOT NULL,
+      base_url TEXT NOT NULL,
+      api_key_encrypted TEXT,
+      default_model TEXT NOT NULL,
+      available_models_json TEXT NOT NULL DEFAULT '[]',
+      enabled INTEGER NOT NULL DEFAULT 1,
+      priority INTEGER NOT NULL DEFAULT 0,
+      timeout_ms INTEGER NOT NULL DEFAULT 30000,
+      max_tokens INTEGER NOT NULL DEFAULT 2048,
+      temperature REAL NOT NULL DEFAULT 0.4,
+      last_health_status TEXT DEFAULT 'unknown',
+      last_checked_at INTEGER,
+      last_error TEXT,
+      updated_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS gateway_settings (
+      id INTEGER PRIMARY KEY,
+      active_provider_id TEXT NOT NULL,
+      fallback_order_json TEXT NOT NULL DEFAULT '[]',
+      auto_fallback INTEGER NOT NULL DEFAULT 1,
+      mock_mode INTEGER NOT NULL DEFAULT 0,
+      rate_limit_chat_per_min INTEGER NOT NULL DEFAULT 30,
+      allowed_origins_json TEXT NOT NULL DEFAULT '[]',
+      updated_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS app_configs (
+      slug TEXT PRIMARY KEY,
+      display_name TEXT NOT NULL,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      system_prompt TEXT NOT NULL,
+      temperature REAL NOT NULL DEFAULT 0.4,
+      max_history_messages INTEGER NOT NULL DEFAULT 12,
+      internal_base_url TEXT,
+      context_endpoints_json TEXT NOT NULL DEFAULT '[]',
+      updated_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS request_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      app_slug TEXT NOT NULL,
+      provider_id TEXT NOT NULL,
+      model TEXT NOT NULL,
+      status TEXT NOT NULL,
+      attempts_json TEXT NOT NULL DEFAULT '[]',
+      latency_ms INTEGER NOT NULL,
+      prompt_tokens INTEGER,
+      completion_tokens INTEGER,
+      error_message TEXT,
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_request_logs_created_at ON request_logs(created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_request_logs_app_slug ON request_logs(app_slug);
+  `);
+
+  // Safe migrations for existing SQLite databases
+  const settingsCols = sqlite
+    .prepare("PRAGMA table_info(gateway_settings)")
+    .all() as Array<{ name: string }>;
+  if (!settingsCols.some((c) => c.name === "mock_mode")) {
+    sqlite.exec(
+      "ALTER TABLE gateway_settings ADD COLUMN mock_mode INTEGER NOT NULL DEFAULT 0",
+    );
+  }
+
+  const appCols = sqlite
+    .prepare("PRAGMA table_info(app_configs)")
+    .all() as Array<{ name: string }>;
+  if (!appCols.some((c) => c.name === "internal_base_url")) {
+    sqlite.exec("ALTER TABLE app_configs ADD COLUMN internal_base_url TEXT");
+    if (appCols.some((c) => c.name === "vigilens_internal_url")) {
+      sqlite.exec(
+        "UPDATE app_configs SET internal_base_url = vigilens_internal_url WHERE internal_base_url IS NULL",
+      );
+    }
+  }
+  if (!appCols.some((c) => c.name === "context_endpoints_json")) {
+    sqlite.exec(
+      "ALTER TABLE app_configs ADD COLUMN context_endpoints_json TEXT NOT NULL DEFAULT '[]'",
+    );
+    sqlite
+      .prepare(
+        "UPDATE app_configs SET context_endpoints_json = ? WHERE slug = ?",
+      )
+      .run(
+        JSON.stringify([
+          {
+            name: "monitors",
+            path: "/api/monitors/list?all=true",
+            description: "Fetch live endpoint monitors and status counts",
+          },
+          {
+            name: "incidents",
+            path: "/api/incidents",
+            description: "Fetch active and recent incidents",
+          },
+        ]),
+        "vigilens",
+      );
+  }
+}
+
+function seedDefaults(db: ReturnType<typeof drizzle<typeof schema>>) {
+  const now = Date.now();
+
+  const existingProviders = db.select().from(schema.providers).all();
+  if (existingProviders.length === 0) {
+    const geminiKey = process.env.GEMINI_API_KEY?.trim() || "";
+
+    db.insert(schema.providers)
+      .values([
+        {
+          id: "gemini",
+          type: "gemini",
+          name: "Gemini Free Tier API",
+          baseUrl: "https://generativelanguage.googleapis.com/v1beta",
+          apiKeyEncrypted: geminiKey ? encryptSecret(geminiKey) : null,
+          defaultModel:
+            process.env.GEMINI_DEFAULT_MODEL?.trim() || "gemini-flash-lite-latest",
+          availableModelsJson: JSON.stringify([
+            "gemini-flash-lite-latest",
+            "gemini-3.1-flash-lite",
+            "gemini-3-flash-preview",
+            "gemini-flash-latest",
+          ]),
+          enabled: true,
+          priority: 0,
+          timeoutMs: 30000,
+          maxTokens: 2048,
+          temperature: 0.4,
+          lastHealthStatus: "unknown",
+          updatedAt: now,
+        },
+        {
+          id: "ollama",
+          type: "ollama",
+          name: "Ollama on VPS",
+          baseUrl:
+            process.env.OLLAMA_BASE_URL?.trim() || "http://ollama:11434",
+          apiKeyEncrypted: null,
+          defaultModel:
+            process.env.OLLAMA_DEFAULT_MODEL?.trim() || "llama3.2:3b",
+          availableModelsJson: JSON.stringify([
+            "llama3.2:3b",
+            "qwen2.5:1.5b",
+            "llama3.2:1b",
+            "qwen2.5:3b",
+          ]),
+          enabled: true,
+          priority: 1,
+          timeoutMs: 45000,
+          maxTokens: 2048,
+          temperature: 0.4,
+          lastHealthStatus: "unknown",
+          updatedAt: now,
+        },
+      ])
+      .run();
+  }
+
+  const existingSettings = db
+    .select()
+    .from(schema.gatewaySettings)
+    .all();
+  if (existingSettings.length === 0) {
+    const allowedOrigins = (
+      process.env.ALLOWED_ORIGINS ||
+      "https://gokul.ink,https://www.gokul.ink,https://vigilens.gokul.ink,https://ai.gokul.ink,http://localhost:5173,http://localhost:3000"
+    )
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const rateLimit = Number(process.env.RATE_LIMIT_CHAT_PER_MIN) || 30;
+
+    db.insert(schema.gatewaySettings)
+      .values({
+        id: 1,
+        activeProviderId: "gemini",
+        fallbackOrderJson: JSON.stringify(["ollama"]),
+        autoFallback: true,
+        rateLimitChatPerMin: rateLimit,
+        allowedOriginsJson: JSON.stringify(allowedOrigins),
+        updatedAt: now,
+      })
+      .run();
+  }
+
+  const existingApps = db.select().from(schema.appConfigs).all();
+  if (existingApps.length === 0) {
+    db.insert(schema.appConfigs)
+      .values([
+        {
+          slug: "portfolio",
+          displayName: "Portfolio (gokul.ink)",
+          enabled: true,
+          systemPrompt: PORTFOLIO_DEFAULT_PROMPT,
+          temperature: 0.4,
+          maxHistoryMessages: 12,
+          internalBaseUrl: null,
+          contextEndpointsJson: "[]",
+          updatedAt: now,
+        },
+        {
+          slug: "vigilens",
+          displayName: "VigiLens (vigilens.gokul.ink)",
+          enabled: true,
+          systemPrompt: VIGILENS_DEFAULT_PROMPT,
+          temperature: 0.2,
+          maxHistoryMessages: 12,
+          internalBaseUrl:
+            process.env.VIGILENS_INTERNAL_URL?.trim() || "http://vigilens:3000",
+          contextEndpointsJson: JSON.stringify([
+            {
+              name: "monitors",
+              path: "/api/monitors/list?all=true",
+              description: "Fetch live endpoint monitors and status counts",
+            },
+            {
+              name: "incidents",
+              path: "/api/incidents",
+              description: "Fetch active and recent incidents",
+            },
+          ]),
+          updatedAt: now,
+        },
+      ])
+      .run();
+  }
+}
+
+type GlobalDbCache = {
+  sqlite?: Database.Database;
+  db?: ReturnType<typeof drizzle<typeof schema>>;
+};
+
+const globalForDb = globalThis as unknown as GlobalDbCache;
+
+function createDatabase() {
+  const rawDbPath = process.env.DATABASE_PATH || DEFAULT_DB_PATH;
+  const dbPath = path.isAbsolute(rawDbPath)
+    ? rawDbPath
+    : path.join(process.cwd(), "data", path.basename(rawDbPath));
+  const dir = path.dirname(dbPath);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+
+  const sqlite = new Database(dbPath);
+  initSchema(sqlite);
+  const db = drizzle(sqlite, { schema });
+  seedDefaults(db);
+
+  return { sqlite, db };
+}
+
+export function getDb() {
+  if (!globalForDb.db || !globalForDb.sqlite) {
+    const created = createDatabase();
+    globalForDb.sqlite = created.sqlite;
+    globalForDb.db = created.db;
+  }
+  return globalForDb.db;
+}
+
+export function getSqlite() {
+  if (!globalForDb.sqlite) {
+    getDb();
+  }
+  return globalForDb.sqlite!;
+}

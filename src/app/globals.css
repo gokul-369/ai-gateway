@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #07090f;
+  --bg-surface: #0e131f;
+  --bg-elevated: #141b2d;
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --text-primary: #f1f5f9;
+  --text-muted: #94a3b8;
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
+}

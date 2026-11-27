@@ -1,0 +1,38 @@
+services:
+  ai-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ai-gateway
+    restart: unless-stopped
+    ports:
+      - "3005:3000"
+    environment:
+      NODE_ENV: production
+      DATABASE_PATH: /app/data/ai-gateway.db
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-gokul@gokul.ink}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in Dokploy env}
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in Dokploy env}
+      ENCRYPTION_SECRET: ${ENCRYPTION_SECRET:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_DEFAULT_MODEL: ${GEMINI_DEFAULT_MODEL:-gemini-flash-lite-latest}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+      OLLAMA_DEFAULT_MODEL: ${OLLAMA_DEFAULT_MODEL:-llama3.2:3b}
+      VIGILENS_INTERNAL_URL: ${VIGILENS_INTERNAL_URL:-http://vigilens:3000}
+      GATEWAY_BFF_SECRET: ${GATEWAY_BFF_SECRET:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://gokul.ink,https://www.gokul.ink,https://vigilens.gokul.ink,https://ai.gokul.ink}
+      RATE_LIMIT_CHAT_PER_MIN: ${RATE_LIMIT_CHAT_PER_MIN:-30}
+      RATE_LIMIT_AUTH_PER_MIN: ${RATE_LIMIT_AUTH_PER_MIN:-10}
+    volumes:
+      - ai_gateway_data:/app/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - dokploy-network
+
+volumes:
+  ai_gateway_data:
+
+networks:
+  dokploy-network:
+    external: true
