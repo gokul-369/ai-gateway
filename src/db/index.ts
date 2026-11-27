@@ -298,8 +298,35 @@ function createDatabase() {
   initSchema(sqlite);
   const db = drizzle(sqlite, { schema });
   seedDefaults(db);
+  pruneOldRequestLogs(sqlite, true);
 
   return { sqlite, db };
+}
+
+const LOG_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+const PRUNE_INTERVAL_MS = 60 * 60 * 1000;
+let lastPrunedAt = 0;
+
+/**
+ * Deletes request logs older than 7 days. Throttled to run at most once per
+ * hour unless `force` is true (e.g. on database startup).
+ */
+export function pruneOldRequestLogs(
+  sqliteInstance?: Database.Database,
+  force = false,
+) {
+  const now = Date.now();
+  if (!force && now - lastPrunedAt < PRUNE_INTERVAL_MS) {
+    return;
+  }
+  try {
+    const sqlite = sqliteInstance ?? getSqlite();
+    const cutoff = now - LOG_RETENTION_MS;
+    sqlite.prepare("DELETE FROM request_logs WHERE created_at < ?").run(cutoff);
+    lastPrunedAt = now;
+  } catch {
+    // Non-critical retention cleanup
+  }
 }
 
 export function getDb() {

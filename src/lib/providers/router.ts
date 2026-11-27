@@ -1,5 +1,5 @@
 import { asc, eq } from "drizzle-orm";
-import { getDb } from "@/db";
+import { getDb, pruneOldRequestLogs } from "@/db";
 import { gatewaySettings, providers, requestLogs } from "@/db/schema";
 import { decryptSecret } from "@/lib/crypto";
 import { invokeProvider } from "./adapters";
@@ -181,6 +181,7 @@ function updateProviderHealth(
       })
       .where(eq(providers.id, providerId))
       .run();
+    pruneOldRequestLogs();
   } catch {
     // Non-critical telemetry update
   }
@@ -221,6 +222,7 @@ function writeRequestLog(entry: {
         createdAt: Date.now(),
       })
       .run();
+    pruneOldRequestLogs();
   } catch {
     // Non-critical telemetry write
   }

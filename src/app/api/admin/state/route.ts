@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { asc, desc, eq } from "drizzle-orm";
-import { getDb } from "@/db";
+import { getDb, pruneOldRequestLogs } from "@/db";
 import {
   appConfigs,
   gatewaySettings,
@@ -29,6 +29,7 @@ export function GET(req: Request) {
   }
 
   const db = getDb();
+  pruneOldRequestLogs();
   const providerRows = db
     .select()
     .from(providers)
