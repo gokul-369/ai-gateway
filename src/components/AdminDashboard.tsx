@@ -1147,12 +1147,25 @@ export default function AdminDashboard({
                             </span>
                           </label>
                           <input
-                            type="password"
+                            type="text"
+                            name={`gateway-key-${p.id}`}
+                            autoComplete="off"
+                            data-lpignore="true"
+                            data-1p-ignore="true"
+                            data-form-type="other"
+                            spellCheck={false}
                             value={draft.apiKey}
                             placeholder={
                               p.hasApiKey
                                 ? "Leave blank to keep existing key"
                                 : "Paste API key..."
+                            }
+                            style={
+                              draft.apiKey
+                                ? ({
+                                    WebkitTextSecurity: "disc",
+                                  } as React.CSSProperties)
+                                : undefined
                             }
                             onChange={(e) =>
                               setProviderDrafts((prev) => ({
@@ -1194,6 +1207,13 @@ export default function AdminDashboard({
                           ))}
                         </select>
                         <input
+                          type="text"
+                          name={`custom-model-${p.id}`}
+                          autoComplete="off"
+                          data-lpignore="true"
+                          data-1p-ignore="true"
+                          data-form-type="other"
+                          spellCheck={false}
                           value={draft.customModel}
                           onChange={(e) =>
                             setProviderDrafts((prev) => ({

@@ -225,15 +225,36 @@ function seedDefaults(db: ReturnType<typeof drizzle<typeof schema>>) {
   if (existingProviders.length > 0) {
     const envGeminiKey = process.env.GEMINI_API_KEY?.trim();
     const geminiRow = existingProviders.find((p) => p.id === "gemini");
-    if (
-      envGeminiKey &&
-      geminiRow &&
-      (!geminiRow.apiKeyEncrypted || !decryptSecret(geminiRow.apiKeyEncrypted))
-    ) {
-      db.update(schema.providers)
-        .set({ apiKeyEncrypted: encryptSecret(envGeminiKey), updatedAt: now })
-        .where(eq(schema.providers.id, "gemini"))
-        .run();
+    if (geminiRow) {
+      const updates: Partial<typeof schema.providers.$inferInsert> = {};
+      if (
+        envGeminiKey &&
+        (!geminiRow.apiKeyEncrypted || !decryptSecret(geminiRow.apiKeyEncrypted))
+      ) {
+        updates.apiKeyEncrypted = encryptSecret(envGeminiKey);
+      }
+      if (geminiRow.defaultModel === "gemini-2.5-flash") {
+        updates.defaultModel =
+          process.env.GEMINI_DEFAULT_MODEL?.trim() || "gemini-3.5-flash-lite";
+      }
+      try {
+        const models = JSON.parse(geminiRow.availableModelsJson) as string[];
+        if (Array.isArray(models) && !models.includes("gemini-3.5-flash-lite")) {
+          updates.availableModelsJson = JSON.stringify([
+            "gemini-3.5-flash-lite",
+            ...models.filter((m) => m !== "gemini-2.5-flash"),
+          ]);
+        }
+      } catch {
+        // Ignore malformed JSON
+      }
+      if (Object.keys(updates).length > 0) {
+        updates.updatedAt = now;
+        db.update(schema.providers)
+          .set(updates)
+          .where(eq(schema.providers.id, "gemini"))
+          .run();
+      }
     }
   }
   if (existingProviders.length === 0) {
@@ -248,8 +269,9 @@ function seedDefaults(db: ReturnType<typeof drizzle<typeof schema>>) {
           baseUrl: "https://generativelanguage.googleapis.com/v1beta",
           apiKeyEncrypted: geminiKey ? encryptSecret(geminiKey) : null,
           defaultModel:
-            process.env.GEMINI_DEFAULT_MODEL?.trim() || "gemini-flash-lite-latest",
+            process.env.GEMINI_DEFAULT_MODEL?.trim() || "gemini-3.5-flash-lite",
           availableModelsJson: JSON.stringify([
+            "gemini-3.5-flash-lite",
             "gemini-flash-lite-latest",
             "gemini-3.1-flash-lite",
             "gemini-3-flash-preview",
