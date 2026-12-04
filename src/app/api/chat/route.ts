@@ -292,7 +292,7 @@ export async function POST(req: Request) {
         ok: false,
         error: err instanceof Error ? err.message : "Chat execution failed",
       },
-      { status: 502, headers: cors },
+      { status: 503, headers: cors },
     );
   }
 }

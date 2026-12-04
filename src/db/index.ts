@@ -2,8 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
+import { eq } from "drizzle-orm";
 import * as schema from "./schema";
-import { encryptSecret } from "@/lib/crypto";
+import { decryptSecret, encryptSecret } from "@/lib/crypto";
 
 const DEFAULT_DB_PATH = "./data/ai-gateway.db";
 
@@ -221,6 +222,20 @@ function seedDefaults(db: ReturnType<typeof drizzle<typeof schema>>) {
   const now = Date.now();
 
   const existingProviders = db.select().from(schema.providers).all();
+  if (existingProviders.length > 0) {
+    const envGeminiKey = process.env.GEMINI_API_KEY?.trim();
+    const geminiRow = existingProviders.find((p) => p.id === "gemini");
+    if (
+      envGeminiKey &&
+      geminiRow &&
+      (!geminiRow.apiKeyEncrypted || !decryptSecret(geminiRow.apiKeyEncrypted))
+    ) {
+      db.update(schema.providers)
+        .set({ apiKeyEncrypted: encryptSecret(envGeminiKey), updatedAt: now })
+        .where(eq(schema.providers.id, "gemini"))
+        .run();
+    }
+  }
   if (existingProviders.length === 0) {
     const geminiKey = process.env.GEMINI_API_KEY?.trim() || "";
 
