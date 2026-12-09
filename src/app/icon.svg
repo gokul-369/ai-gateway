@@ -1,22 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <linearGradient id="helios-grad" x1="12" y1="52" x2="52" y2="12" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#38bdf8" />
-      <stop offset="50%" stop-color="#6366f1" />
-      <stop offset="100%" stop-color="#a855f7" />
+    <linearGradient id="sun" x1="36" y1="64" x2="64" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F97316" />
+      <stop offset="55%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#FDE047" />
     </linearGradient>
-    <linearGradient id="helios-ring" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.85" />
-      <stop offset="100%" stop-color="#a855f7" stop-opacity="0.3" />
+    <linearGradient id="blade" x1="30" y1="12" x2="72" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E0E7FF" stop-opacity="0.95" />
+      <stop offset="55%" stop-color="#93C5FD" stop-opacity="0.88" />
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0.92" />
     </linearGradient>
-    <mask id="helios-eclipse-mask">
-      <rect width="64" height="64" fill="white" />
-      <circle cx="37" cy="28" r="14" fill="black" />
-    </mask>
   </defs>
-  <rect width="64" height="64" rx="16" fill="#070a12" />
-  <rect x="1.5" y="1.5" width="61" height="61" rx="14.5" stroke="#1e293b" stroke-width="1.5" />
-  <circle cx="32" cy="32" r="23" stroke="url(#helios-ring)" stroke-width="2" stroke-dasharray="104 40" stroke-linecap="round" />
-  <circle cx="31" cy="33" r="16.5" fill="url(#helios-grad)" mask="url(#helios-eclipse-mask)" />
-  <circle cx="46.5" cy="18.5" r="2.2" fill="#38bdf8" />
+  <rect width="100" height="100" rx="24" fill="#0F172A" />
+  <path d="M50 11C64.8 11 77.6 19.3 84.1 31.5C75.2 26.2 63.4 25.4 52.8 30.2C44.5 34 38.4 39.8 34.4 47.2C32.2 35.4 35.6 21.8 44.5 13.8C46.2 12.2 48.1 11 50 11Z" fill="url(#blade)" />
+  <path transform="rotate(90 50 50)" d="M50 11C64.8 11 77.6 19.3 84.1 31.5C75.2 26.2 63.4 25.4 52.8 30.2C44.5 34 38.4 39.8 34.4 47.2C32.2 35.4 35.6 21.8 44.5 13.8C46.2 12.2 48.1 11 50 11Z" fill="url(#blade)" />
+  <path transform="rotate(180 50 50)" d="M50 11C64.8 11 77.6 19.3 84.1 31.5C75.2 26.2 63.4 25.4 52.8 30.2C44.5 34 38.4 39.8 34.4 47.2C32.2 35.4 35.6 21.8 44.5 13.8C46.2 12.2 48.1 11 50 11Z" fill="url(#blade)" />
+  <path transform="rotate(270 50 50)" d="M50 11C64.8 11 77.6 19.3 84.1 31.5C75.2 26.2 63.4 25.4 52.8 30.2C44.5 34 38.4 39.8 34.4 47.2C32.2 35.4 35.6 21.8 44.5 13.8C46.2 12.2 48.1 11 50 11Z" fill="url(#blade)" />
+  <circle cx="50" cy="50" r="11.5" fill="url(#sun)" />
+  <path d="M50 42.5L52 48L57.5 50L52 52L50 57.5L48 52L42.5 50L48 48L50 42.5Z" fill="white" fill-opacity="0.92" />
 </svg>
